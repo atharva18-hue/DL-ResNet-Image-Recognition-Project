@@ -12,7 +12,15 @@ def load_model(checkpoint):
     """
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
     model = models.resnet18(pretrained=False, num_classes=10)
-    checkpoint_data = torch.load(checkpoint, map_location=device)
+    # weights_only=True: a checkpoint is just tensors/ints, so refuse to
+    # unpickle arbitrary objects — loading an untrusted .pth file could
+    # otherwise execute code (torch.load uses pickle by default).
+    checkpoint_data = torch.load(checkpoint, map_location=device, weights_only=True)
+    if 'model_state_dict' not in checkpoint_data:
+        raise ValueError(
+            f"Checkpoint '{checkpoint}' has no 'model_state_dict' "
+            f"(keys found: {sorted(checkpoint_data)})"
+        )
     model.load_state_dict(checkpoint_data['model_state_dict'])
     model.to(device).eval()
     return model, device
