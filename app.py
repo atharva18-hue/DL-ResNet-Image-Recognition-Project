@@ -1,10 +1,21 @@
 # app.py
 
+import os
+
 from flask import Flask, request, jsonify, send_from_directory
 from backend.infer import predict, load_model
 from PIL import Image
 
 app = Flask(__name__)
+
+# Cap uploads at 10 MB: Flask rejects larger bodies with 413 before the
+# whole file is buffered / handed to Pillow (decompression-bomb guard).
+app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024
+
+
+@app.errorhandler(413)
+def too_large(_error):
+    return jsonify({'error': 'Uploaded image is too large (max 10 MB)'}), 413
 
 # Load model
 checkpoint_path = "backend/checkpoint.pth"
@@ -45,4 +56,6 @@ def static_files(path):
     return send_from_directory('frontend', path)
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    # Debug off by default (Werkzeug debugger must not be exposed);
+    # opt in locally with FLASK_DEBUG=1.
+    app.run(debug=os.environ.get("FLASK_DEBUG", "0") == "1")
